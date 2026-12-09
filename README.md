@@ -2,6 +2,39 @@
 
 An enterprise-grade Retrieval-Augmented Generation (RAG) and conversational compliance assistant designed to evaluate operational scenarios against corporate IT security, remote work, data privacy, and vendor compliance policies.
 
+## 🚀 NVIDIA NIM LLM Integration
+This project supports high-performance LLM generation via **NVIDIA NIM** (using OpenAI-compatible endpoints with models like `meta/llama-3.1-8b-instruct`). 
+
+To use NVIDIA NIM:
+1. Copy `.env.example` to `.env`
+2. Set your `NVIDIA_API_KEY`:
+   ```bash
+   NVIDIA_API_KEY=your_key_here
+   NVIDIA_BASE_URL=https://integrate.api.nvidia.com/v1
+   NVIDIA_MODEL_NAME=meta/llama-3.1-8b-instruct
+   ```
+
+---
+
+## 🌐 Deploying & Showcasing on GitHub
+
+Because GitHub Pages only hosts **static HTML/CSS/JS websites** (and Streamlit requires a live Python backend server), here is the standard industry strategy used by AI engineers to showcase Python Streamlit / RAG apps on GitHub and portfolios:
+
+### 1. Showcase via Interactive Video Demo & GIF (Best for GitHub README & Portfolio)
+* Record a short 30-second screen recording (using OBS or Loom) of you testing the conversational chat bot, asking questions, and getting compliance verdicts.
+* Embed the GIF directly at the top of your `README.md`:
+  ```markdown
+  ![Demo GIF](docs/demo.gif)
+  ```
+  Recruiters and hiring managers visiting your GitHub profile will instantly see the working AI agent in action without needing to run any code.
+
+### 2. Free Live Hosting (Streamlit Community Cloud)
+* Push this repository to your public GitHub profile (`Enterprise-Policy-RAG-Compliance-Agent`).
+* Go to [share.streamlit.io](https://share.streamlit.io), connect your GitHub account, and select your repository and `src/app.py` as the main file.
+* Streamlit Cloud will deploy your app for **free** and give you a live public URL (e.g., `https://enterprise-policy-rag.streamlit.app`) that you can permanently put on your **Resume**, **LinkedIn**, and **GitHub profile bio**.
+
+---
+
 ## 💬 What to Expect & How It Helps
 
 When you launch the interactive chat interface, you are stepping into a dialogue with an **AI Governance & Compliance Partner**. Instead of digging through dense 50-page PDF handbooks, you can talk to the assistant naturally just like a colleague in HR or IT Security.

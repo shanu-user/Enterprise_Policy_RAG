@@ -1,4 +1,4 @@
-"""Lightweight TF-IDF / keyword-based RAG engine for fast offline execution without heavy PyTorch dependency."""
+"""Enterprise Policy RAG & Compliance Engine supporting NVIDIA NIM, OpenAI, and Local Fallback."""
 
 from __future__ import annotations
 
@@ -10,12 +10,36 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
 
+# Optional integration with LangChain / NVIDIA NIM if API key is provided
+try:
+    from langchain_openai import ChatOpenAI
+    HAS_OPENAI_LIB = True
+except ImportError:
+    HAS_OPENAI_LIB = False
+
 
 class EnterprisePolicyRAG:
     def __init__(self, data_dir: str | Path) -> None:
         self.data_dir = Path(data_dir)
         self.chunks = []
         self._load_and_chunk()
+
+        # Check for NVIDIA NIM (OpenAI-compatible endpoint) or OpenAI API key
+        self.api_key = os.getenv("NVIDIA_API_KEY") or os.getenv("OPENAI_API_KEY")
+        self.base_url = os.getenv("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
+        self.model_name = os.getenv("NVIDIA_MODEL_NAME", "meta/llama-3.1-8b-instruct")
+
+        self.llm = None
+        if self.api_key and HAS_OPENAI_LIB:
+            try:
+                self.llm = ChatOpenAI(
+                    model=self.model_name,
+                    openai_api_key=self.api_key,
+                    openai_api_base=self.base_url,
+                    temperature=0.1
+                )
+            except Exception:
+                self.llm = None
 
     def _load_and_chunk(self) -> None:
         if not self.data_dir.exists():
@@ -25,7 +49,6 @@ class EnterprisePolicyRAG:
             with open(md_file, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            # Split by section headers (## )
             sections = re.split(r'\n(?=## )', content)
             for section in sections:
                 if section.strip():
@@ -38,7 +61,6 @@ class EnterprisePolicyRAG:
                         "content": section.strip()
                     })
 
-        # If no chunks, add fallback
         if not self.chunks:
             self.chunks.append({
                 "source": "fallback.md",
@@ -60,8 +82,6 @@ class EnterprisePolicyRAG:
 
         q_vec = self.vectorizer.transform([question])
         scores = cosine_similarity(q_vec, self.tfidf_matrix).flatten()
-
-        # Get top 2 matching indices
         top_indices = scores.argsort()[::-1][:2]
 
         retrieved_chunks = []
@@ -75,13 +95,34 @@ class EnterprisePolicyRAG:
             context_parts.append(chunk["content"])
 
         context_str = "\n\n".join(context_parts)
-        answer = self._evaluate_compliance(question, context_str, list(sources))
+
+        # If NVIDIA NIM / LLM is configured, use LLM synthesis; otherwise rule-based deterministic fallback
+        if self.llm:
+            answer = self._generate_llm_response(question, context_str)
+        else:
+            answer = self._evaluate_compliance(question, context_str, list(sources))
 
         return {
             "answer": answer,
             "sources": list(sources),
             "retrieved_chunks": retrieved_chunks
         }
+
+    def _generate_llm_response(self, question: str, context: str) -> str:
+        prompt = f"""You are an expert Enterprise Compliance and IT Security Officer.
+Answer the user's question or evaluate their operational scenario strictly based on the provided corporate policy context.
+Be professional, concise, and state clearly if there is a compliance violation or requirement.
+
+Context:
+{context}
+
+Question: {question}
+Answer:"""
+        try:
+            response = self.llm.invoke(prompt)
+            return response.content
+        except Exception as e:
+            return f"⚠️ LLM generation error ({str(e)}). Falling back to rule-based evaluation."
 
     def _evaluate_compliance(self, question: str, context: str, sources: list[str]) -> str:
         q_lower = question.lower()
