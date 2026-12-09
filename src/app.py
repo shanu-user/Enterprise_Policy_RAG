@@ -1,13 +1,17 @@
-"""Streamlit interactive application for Enterprise Policy RAG & Compliance Agent."""
+"""Interactive conversational chat interface for the Enterprise Policy RAG & Compliance Agent."""
 
 import streamlit as st
 from pathlib import Path
+import sys
+
+# Add src to path
+sys.path.append(str(Path(__file__).parent))
 from rag_engine import EnterprisePolicyRAG
 
 st.set_page_config(
-    page_title="Enterprise Policy RAG & Compliance Agent",
-    page_icon="🛡️",
-    layout="wide"
+    page_title="Enterprise Policy RAG & Compliance Chatbot",
+    page_icon="💬",
+    layout="centered"
 )
 
 @st.cache_resource
@@ -16,55 +20,69 @@ def load_rag_engine():
     return EnterprisePolicyRAG(data_dir=data_dir)
 
 def main():
-    st.title("🛡️ Enterprise Policy RAG & Compliance Assistant")
+    st.title("💬 Enterprise Policy & Compliance Assistant")
     st.markdown(
-        "Automated compliance evaluation and policy navigation engine powered by "
-        "Retrieval-Augmented Generation (RAG) over corporate IT security, remote work, "
-        "and data privacy policies."
+        "Welcome! I am your AI compliance partner. Ask me any question or describe an operational scenario "
+        "(e.g., about remote work, BYOD, data privacy, or security protocols), and I'll consult our corporate "
+        "policy guidelines to give you an audited recommendation."
     )
 
     rag = load_rag_engine()
 
-    # Sidebar
-    st.sidebar.header("📋 Knowledge Base Status")
-    st.sidebar.success("Policies Loaded: 3 documents")
-    st.sidebar.info("Files: it_security_policy.md, remote_work_policy.md, data_privacy_policy.md")
+    # Initialize chat history in session state if not present
+    if "messages" not in st.session_state:
+        st.session_state.messages = [
+            {
+                "role": "assistant",
+                "content": "Hello! How can I help you navigate our company policies or check a compliance scenario today?"
+            }
+        ]
 
-    # Sample Quick Prompts
-    st.sidebar.header("⚡ Quick Scenarios")
-    sample_queries = [
-        "Can I access the production database using my personal laptop?",
-        "Can we sync raw production customer data to the staging environment?",
-        "What are the rules for using public Wi-Fi?",
-        "What is the policy on sharing passwords?"
-    ]
+    # Quick suggestion buttons
+    st.markdown("**💡 Quick Scenarios to Try:**")
+    col1, col2 = st.columns(2)
 
-    selected_query = st.sidebar.selectbox("Select a test scenario:", [""] + sample_queries)
+    suggestion = None
+    with col1:
+        if st.button("Accessing production with personal laptop?"):
+            suggestion = "Can I access the production database using my personal laptop?"
+        if st.button("Syncing customer PII to staging?"):
+            suggestion = "Can we sync raw production customer data to the staging environment?"
+    with col2:
+        if st.button("Using public Wi-Fi without VPN?"):
+            suggestion = "What are the rules for connecting via public Wi-Fi?"
+        if st.button("Sharing passwords or credentials?"):
+            suggestion = "What is the policy on sharing passwords?"
 
-    query_input = st.text_area(
-        "Enter your operational scenario or policy question:",
-        value=selected_query if selected_query else "",
-        height=100
-    )
+    # Display chat messages from history on app rerun
+    for message in st.session_state.messages:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
 
-    if st.button("Evaluate Compliance & Search Policies", type="primary"):
-        if not query_input.strip():
-            st.warning("Please enter a question or select a scenario.")
-            return
+    # Accept user input (either typed or from quick suggestion buttons)
+    prompt = st.chat_input("Ask a policy question or describe a scenario...")
+    if suggestion:
+        prompt = suggestion
 
-        with st.spinner("Searching policy vector store and running compliance evaluation..."):
-            result = rag.query_policy(query_input)
+    if prompt:
+        # Append user message to state and display
+        st.session_state.messages.append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
 
-        st.markdown("### 📊 Evaluation Result")
-        st.markdown(result["answer"])
+        # Generate assistant response using RAG engine
+        with st.chat_message("assistant"):
+            with st.spinner("Consulting enterprise policies and evaluating compliance..."):
+                result = rag.query_policy(prompt)
 
-        st.markdown("---")
-        st.markdown("### 🔍 Retrieved Policy Sources & Chunks")
-        st.info(f"Sources cited: {', '.join(result['sources'])}")
+                response_text = result["answer"]
+                if result.get("sources"):
+                    response_text += f"\n\n*📚 Source Policies: {', '.join(result['sources'])}*"
 
-        for i, chunk in enumerate(result.get("retrieved_chunks", [])):
-            with st.expander(f"Retrieved Chunk {i+1}"):
-                st.write(chunk)
+                st.markdown(response_text)
+
+                # Append assistant response to state
+                st.session_state.messages.append({"role": "assistant", "content": response_text})
 
 if __name__ == "__main__":
     main()
